@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f172a" />
+    <meta
+      name="description"
+      content="Track major news context, events, and updates for multiple topics in one installable PWA."
+    />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='24' fill='%230f172a'/%3E%3Cpath d='M20 34h80v10H20zm0 21h80v10H20zm0 21h51v10H20z' fill='%2338bdf8'/%3E%3C/svg%3E" />
+    <title>Context News Tracker</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <h1>Context News Tracker</h1>
+      <p>Track topics, context, and high-signal events in one place.</p>
+    </header>
+
+    <main class="layout">
+      <section class="panel topics-panel">
+        <div class="panel-title-row">
+          <h2>Tracked Topics</h2>
+          <button id="newTopicBtn" class="primary">+ New Topic</button>
+        </div>
+
+        <div class="filters-row compact-row">
+          <label>
+            Curated Source Pack
+            <select id="sourcePackSelect">
+              <option value="">Select a pack...</option>
+              <option value="global_affairs">Global Affairs</option>
+              <option value="tech_policy">Tech & AI Policy</option>
+              <option value="business_markets">Business & Markets</option>
+            </select>
+          </label>
+          <button id="applySourcePackBtn">Apply Pack</button>
+        </div>
+
+        <div class="focus-toggle-row">
+          <label>
+            <input id="focusOnlyToggle" type="checkbox" />
+            Show focused topics only
+          </label>
+        </div>
+
+        <ul id="topicList" class="topic-list"></ul>
+      </section>
+
+      <section class="panel details-panel">
+        <div id="emptyState" class="empty-state">
+          <h3>Start by creating a topic</h3>
+          <p>
+            Example topics: "US Election 2028", "Apple Vision roadmap", "AI policy in EU".
+          </p>
+        </div>
+
+        <div id="topicDetails" class="hidden">
+          <div class="panel-title-row">
+            <h2 id="topicTitle"></h2>
+            <div class="actions-row">
+              <button id="focusTopicBtn">☆ Focus</button>
+              <button id="editTopicBtn">Edit Topic</button>
+              <button id="deleteTopicBtn" class="danger">Delete Topic</button>
+            </div>
+          </div>
+
+          <article class="card">
+            <h3>Context Summary</h3>
+            <p id="topicDescription"></p>
+            <p><strong>Keywords:</strong> <span id="topicKeywords"></span></p>
+            <p><strong>Sources (RSS URLs):</strong> <span id="topicSources"></span></p>
+          </article>
+
+          <section class="card">
+            <div class="panel-title-row">
+              <h3>Events & News Items</h3>
+              <button id="newEventBtn" class="primary">+ Add Item</button>
+            </div>
+            <div class="filters-row">
+              <label>
+                Filter
+                <select id="statusFilter">
+                  <option value="all">All</option>
+                  <option value="active">Active</option>
+                  <option value="monitoring">Monitoring</option>
+                  <option value="resolved">Resolved</option>
+                </select>
+              </label>
+              <label>
+                Sort
+                <select id="sortBy">
+                  <option value="newest">Newest First</option>
+                  <option value="oldest">Oldest First</option>
+                  <option value="importance">Highest Importance</option>
+                </select>
+              </label>
+              <button id="fetchRssBtn">Fetch RSS Headlines</button>
+            </div>
+            <ul id="eventList" class="event-list"></ul>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <section class="panel utilities">
+      <h2>Single-User Cloud (Firebase)</h2>
+      <p>Use one private sync key to keep your tracker synced across your own devices.</p>
+      <div class="filters-row compact-row">
+        <label>
+          Sync key
+          <input id="syncKeyInput" type="password" placeholder="Private key phrase" />
+        </label>
+        <button id="connectCloudBtn" class="primary">Connect Cloud</button>
+        <button id="disconnectCloudBtn">Use Local Only</button>
+      </div>
+      <p id="cloudStatus" class="hint"></p>
+    </section>
+
+    <section class="panel utilities">
+      <h2>Backup & Restore</h2>
+      <p>Keep your tracker portable across iPhone, Mac, and other devices.</p>
+      <div class="actions-row">
+        <button id="exportBtn">Export JSON</button>
+        <label class="import-label">
+          Import JSON
+          <input id="importInput" type="file" accept="application/json" />
+        </label>
+      </div>
+      <p id="syncHint" class="hint"></p>
+    </section>
+
+    <dialog id="topicDialog">
+      <form id="topicForm" method="dialog">
+        <h3 id="topicDialogTitle">New Topic</h3>
+        <input type="hidden" id="topicId" />
+        <label>
+          Topic Name
+          <input id="topicNameInput" required placeholder="e.g., Global chip supply" />
+        </label>
+        <label>
+          Context Summary
+          <textarea
+            id="topicDescriptionInput"
+            required
+            placeholder="What matters, why now, and key stakeholders"
+          ></textarea>
+        </label>
+        <label>
+          Keywords (comma-separated)
+          <input id="topicKeywordsInput" placeholder="regulation, earnings, lawsuit" />
+        </label>
+        <label>
+          Source RSS URLs (one per line)
+          <textarea id="topicSourcesInput" placeholder="https://example.com/feed.xml"></textarea>
+        </label>
+        <menu>
+          <button type="button" id="cancelTopicBtn">Cancel</button>
+          <button type="submit" class="primary">Save Topic</button>
+        </menu>
+      </form>
+    </dialog>
+
+    <dialog id="eventDialog">
+      <form id="eventForm" method="dialog">
+        <h3 id="eventDialogTitle">New Event</h3>
+        <input type="hidden" id="eventId" />
+        <label>
+          Date
+          <input id="eventDateInput" type="date" required />
+        </label>
+        <label>
+          Headline
+          <input id="eventHeadlineInput" required placeholder="Short summary headline" />
+        </label>
+        <label>
+          Details
+          <textarea
+            id="eventDetailsInput"
+            required
+            placeholder="Add context, implications, open questions"
+          ></textarea>
+        </label>
+        <label>
+          Source URL
+          <input id="eventSourceInput" type="url" placeholder="https://..." />
+        </label>
+        <label>
+          Importance (1-5)
+          <input id="eventImportanceInput" type="number" min="1" max="5" value="3" required />
+        </label>
+        <label>
+          Status
+          <select id="eventStatusInput">
+            <option value="active">Active</option>
+            <option value="monitoring">Monitoring</option>
+            <option value="resolved">Resolved</option>
+          </select>
+        </label>
+        <menu>
+          <button type="button" id="cancelEventBtn">Cancel</button>
+          <button type="submit" class="primary">Save Item</button>
+        </menu>
+      </form>
+    </dialog>
+
+    <script src="firebase-config.js"></script>
+    <script src="app.js" type="module"></script>
+  </body>
+</html>

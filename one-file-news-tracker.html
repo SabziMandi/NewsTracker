@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>One-File Context News Tracker</title>
+  <style>
+    :root{--bg:#f4f7fb;--panel:#fff;--text:#0f172a;--muted:#475569;--accent:#0284c7;--danger:#dc2626;--border:#cbd5e1}
+    @media (prefers-color-scheme: dark){:root{--bg:#020617;--panel:#0f172a;--text:#e2e8f0;--muted:#94a3b8;--accent:#38bdf8;--danger:#f87171;--border:#334155}}
+    *{box-sizing:border-box} body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);padding:1rem}
+    .layout{display:grid;grid-template-columns:320px 1fr;gap:1rem} @media(max-width:860px){.layout{grid-template-columns:1fr}}
+    .panel,.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:1rem}
+    .row{display:flex;gap:.5rem;align-items:center;justify-content:space-between;flex-wrap:wrap}
+    button,.import-label{border:1px solid var(--border);background:transparent;color:var(--text);border-radius:8px;padding:.45rem .7rem;cursor:pointer}
+    button.primary{background:var(--accent);color:#fff;border-color:transparent} button.danger{border-color:var(--danger);color:var(--danger)}
+    .topic-list,.event-list{list-style:none;padding:0;margin:0}.topic-list li,.event-list li{border:1px solid var(--border);border-radius:8px;padding:.75rem;margin-bottom:.6rem}
+    .topic-list li.active{border-color:var(--accent)} .badge{border:1px solid var(--border);border-radius:999px;padding:.15rem .5rem;font-size:.75rem}
+    .badge.focus{color:var(--accent);border-color:var(--accent)} .muted{color:var(--muted)} .hidden{display:none}
+    dialog{border:none;border-radius:14px;padding:0;width:min(620px,95vw)} form{display:grid;gap:.7rem;padding:1rem}
+    label{display:grid;gap:.25rem} input,textarea,select{border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text);padding:.45rem}
+    textarea{min-height:88px} menu{display:flex;justify-content:flex-end;gap:.5rem;margin:0;padding:0}
+    a{color:var(--accent)}
+  </style>
+</head>
+<body>
+  <h1>One-File Context News Tracker</h1>
+  <p class="muted">Upload this single HTML file to GitHub Pages and start tracking immediately.</p>
+
+  <main class="layout">
+    <section class="panel">
+      <div class="row"><h2>Topics</h2><button id="newTopicBtn" class="primary">+ New</button></div>
+      <div class="row">
+        <label>Curated Pack
+          <select id="packSelect">
+            <option value="">Select...</option>
+            <option value="global">Global Affairs</option>
+            <option value="tech">Tech & AI Policy</option>
+            <option value="markets">Business & Markets</option>
+          </select>
+        </label>
+        <button id="applyPackBtn">Apply</button>
+      </div>
+      <label><input type="checkbox" id="focusOnly" /> Show focused only</label>
+      <ul id="topicList" class="topic-list"></ul>
+    </section>
+
+    <section class="panel">
+      <div id="emptyState"><h3>Create/select a topic</h3></div>
+      <div id="details" class="hidden">
+        <div class="row"><h2 id="topicTitle"></h2><div class="row"><button id="focusBtn">☆ Focus</button><button id="editTopicBtn">Edit</button><button id="deleteTopicBtn" class="danger">Delete</button></div></div>
+        <div class="card"><h3>Context</h3><p id="topicDesc"></p><p><b>Keywords:</b> <span id="topicKeywords"></span></p><p><b>Sources:</b> <span id="topicSources"></span></p></div>
+        <div class="card">
+          <div class="row"><h3>Events</h3><button id="newEventBtn" class="primary">+ Add</button></div>
+          <div class="row">
+            <label>Status<select id="statusFilter"><option value="all">All</option><option value="active">Active</option><option value="monitoring">Monitoring</option><option value="resolved">Resolved</option></select></label>
+            <label>Sort<select id="sortBy"><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="importance">Importance</option></select></label>
+            <button id="fetchRssBtn">Fetch RSS</button>
+          </div>
+          <ul id="eventList" class="event-list"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <section class="panel">
+    <h2>Cloud (Optional Firebase)</h2>
+    <p class="muted">Paste Firebase config JSON and a private sync key to enable single-user cloud sync.</p>
+    <label>Firebase config JSON<textarea id="firebaseJson" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'></textarea></label>
+    <div class="row">
+      <label>Sync key<input id="syncKey" type="password" placeholder="private phrase" /></label>
+      <button id="connectCloud" class="primary">Connect Cloud</button>
+      <button id="disconnectCloud">Local Only</button>
+    </div>
+    <p id="cloudStatus" class="muted"></p>
+  </section>
+
+  <section class="panel">
+    <h2>Backup</h2>
+    <div class="row"><button id="exportBtn">Export JSON</button><label class="import-label">Import JSON<input id="importInput" type="file" accept="application/json" hidden /></label></div>
+    <p id="hint" class="muted"></p>
+  </section>
+
+  <dialog id="topicDialog"><form id="topicForm" method="dialog"><h3 id="topicDialogTitle">New Topic</h3><input id="topicId" type="hidden" />
+    <label>Name<input id="topicName" required /></label>
+    <label>Context<textarea id="topicContext" required></textarea></label>
+    <label>Keywords (comma)<input id="topicKw" /></label>
+    <label>Sources (1 per line)<textarea id="topicSrc"></textarea></label>
+    <menu><button type="button" id="topicCancel">Cancel</button><button class="primary" type="submit">Save</button></menu>
+  </form></dialog>
+
+  <dialog id="eventDialog"><form id="eventForm" method="dialog"><h3 id="eventDialogTitle">New Event</h3><input id="eventId" type="hidden" />
+    <label>Date<input id="eventDate" type="date" required /></label>
+    <label>Headline<input id="eventHeadline" required /></label>
+    <label>Details<textarea id="eventDetails" required></textarea></label>
+    <label>Source URL<input id="eventSource" type="url" /></label>
+    <label>Importance<input id="eventImportance" type="number" min="1" max="5" value="3" required /></label>
+    <label>Status<select id="eventStatus"><option value="active">Active</option><option value="monitoring">Monitoring</option><option value="resolved">Resolved</option></select></label>
+    <menu><button type="button" id="eventCancel">Cancel</button><button class="primary" type="submit">Save</button></menu>
+  </form></dialog>
+
+<script type="module">
+const STORAGE_KEY="one-file-news-tracker-v1";
+const PACKS={
+  global:[{name:"US National Security",description:"Track national security shifts and updates.",keywords:["security","defense"],sources:["https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml"]},{name:"Middle East Conflict Updates",description:"Track ceasefire, diplomacy, humanitarian changes.",keywords:["ceasefire","diplomacy"],sources:["https://feeds.bbci.co.uk/news/world/middle_east/rss.xml"]}],
+  tech:[{name:"AI Regulation",description:"Track laws, standards, and AI compliance.",keywords:["AI","policy"],sources:["https://feeds.arstechnica.com/arstechnica/index"]},{name:"Big Tech Antitrust",description:"Track antitrust cases and market impacts.",keywords:["antitrust","FTC"],sources:["https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml"]}],
+  markets:[{name:"Fed & Rates",description:"Track rates, inflation, and market impacts.",keywords:["FOMC","inflation"],sources:["https://feeds.bloomberg.com/markets/news.rss"]},{name:"Earnings Watch",description:"Track major earnings and guidance moves.",keywords:["earnings","guidance"],sources:["https://feeds.marketwatch.com/marketwatch/topstories/"]}]
+};
+const state={topics:[],selectedTopicId:null,focusedTopicIds:[],showFocusedOnly:false,statusFilter:"all",sortBy:"newest",updatedAt:null};
+const cloud={enabled:false,docRef:null,setDoc:null};
+const $=sel=>document.querySelector(sel);
+const els={topicList:$("#topicList"),packSelect:$("#packSelect"),focusOnly:$("#focusOnly"),details:$("#details"),empty:$("#emptyState"),title:$("#topicTitle"),desc:$("#topicDesc"),keywords:$("#topicKeywords"),sources:$("#topicSources"),eventList:$("#eventList"),statusFilter:$("#statusFilter"),sortBy:$("#sortBy"),focusBtn:$("#focusBtn"),cloudStatus:$("#cloudStatus"),hint:$("#hint")};
+const uid=()=>crypto.randomUUID();
+const esc=v=>String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
+const splitCsv=v=>v.split(",").map(x=>x.trim()).filter(Boolean);
+const splitLines=v=>v.split("\n").map(x=>x.trim()).filter(Boolean);
+function load(){try{const raw=localStorage.getItem(STORAGE_KEY);if(!raw)return;Object.assign(state,JSON.parse(raw));}catch{}}
+function save(){state.updatedAt=new Date().toISOString();localStorage.setItem(STORAGE_KEY,JSON.stringify(state));pushCloud();}
+function topic(){return state.topics.find(t=>t.id===state.selectedTopicId)||null}
+function visibleTopics(){return state.showFocusedOnly?state.topics.filter(t=>state.focusedTopicIds.includes(t.id)):state.topics}
+function renderTopics(){els.topicList.innerHTML="";const list=visibleTopics();for(const t of list){const li=document.createElement("li");const f=state.focusedTopicIds.includes(t.id);li.className=t.id===state.selectedTopicId?"active":"";li.innerHTML=`<div class="row"><strong>${esc(t.name)}</strong>${f?'<span class="badge">Focused</span>':''}</div><div class="muted">${t.events.length} items</div>`;li.onclick=()=>{state.selectedTopicId=t.id;localStorage.setItem(STORAGE_KEY,JSON.stringify(state));render()};els.topicList.append(li)}if(!list.length){const li=document.createElement("li");li.textContent="No topics.";els.topicList.append(li)}}
+function renderEvents(t){let events=[...t.events];if(state.statusFilter!=="all")events=events.filter(e=>e.status===state.statusFilter);events.sort((a,b)=>state.sortBy==="importance"?b.importance-a.importance:state.sortBy==="oldest"?a.date.localeCompare(b.date):b.date.localeCompare(a.date));els.eventList.innerHTML="";for(const e of events){const li=document.createElement("li");li.innerHTML=`<div class="row"><strong>${esc(e.headline)}</strong><span class="badge">${e.status}</span></div><div class="muted">${e.date} · Importance ${e.importance}/5</div><p>${esc(e.details)}</p>${e.source?`<p><a href="${e.source}" target="_blank">Source</a></p>`:""}<div class="row"><button data-act="edit" data-id="${e.id}">Edit</button><button data-act="del" data-id="${e.id}" class="danger">Delete</button></div>`;li.onclick=(ev)=>{const b=ev.target.closest("button");if(!b)return;const id=b.dataset.id;if(b.dataset.act==="edit")openEventDialog(id);if(b.dataset.act==="del")deleteEvent(id)};els.eventList.append(li)}if(!events.length){const li=document.createElement("li");li.textContent="No events.";els.eventList.append(li)}}
+function render(){els.statusFilter.value=state.statusFilter;els.sortBy.value=state.sortBy;els.focusOnly.checked=state.showFocusedOnly;renderTopics();const t=topic();if(!t){els.empty.classList.remove("hidden");els.details.classList.add("hidden");return;}els.empty.classList.add("hidden");els.details.classList.remove("hidden");els.title.textContent=t.name;els.desc.textContent=t.description;els.keywords.textContent=t.keywords.join(", ")||"None";els.sources.textContent=t.sources.join(" | ")||"None";els.focusBtn.textContent=state.focusedTopicIds.includes(t.id)?"★ Focused":"☆ Focus";renderEvents(t)}
+function openTopicDialog(id=null){const d=$("#topicDialog");const f=$("#topicForm");if(!id){$("#topicDialogTitle").textContent="New Topic";f.reset();$("#topicId").value="";}else{const t=state.topics.find(x=>x.id===id);if(!t)return;$("#topicDialogTitle").textContent="Edit Topic";$("#topicId").value=t.id;$("#topicName").value=t.name;$("#topicContext").value=t.description;$("#topicKw").value=t.keywords.join(", ");$("#topicSrc").value=t.sources.join("\n");}d.showModal()}
+function upsertTopic(ev){ev.preventDefault();const id=$("#topicId").value||uid();const p={id,name:$("#topicName").value.trim(),description:$("#topicContext").value.trim(),keywords:splitCsv($("#topicKw").value),sources:splitLines($("#topicSrc").value),events:[]};const ex=state.topics.find(t=>t.id===id);if(ex){p.events=ex.events;Object.assign(ex,p)}else{state.topics.push(p);state.selectedTopicId=id}$("#topicDialog").close();save();render()}
+function deleteTopic(){const t=topic();if(!t)return;if(!confirm(`Delete topic "${t.name}"?`))return;state.topics=state.topics.filter(x=>x.id!==t.id);state.focusedTopicIds=state.focusedTopicIds.filter(id=>id!==t.id);state.selectedTopicId=state.topics[0]?.id||null;save();render()}
+function toggleFocus(){const t=topic();if(!t)return;if(state.focusedTopicIds.includes(t.id))state.focusedTopicIds=state.focusedTopicIds.filter(x=>x!==t.id);else state.focusedTopicIds.push(t.id);save();render()}
+function applyPack(){const k=els.packSelect.value;if(!k)return alert("Pick a pack first.");let c=0;for(const tpl of (PACKS[k]||[])){if(state.topics.some(t=>t.name.toLowerCase()===tpl.name.toLowerCase()))continue;state.topics.push({id:uid(),name:tpl.name,description:tpl.description,keywords:tpl.keywords,sources:tpl.sources,events:[]});c++;}if(!state.selectedTopicId&&state.topics[0])state.selectedTopicId=state.topics[0].id;save();render();alert(c?`Added ${c} topics`:`Pack already added`) }
+function openEventDialog(id=null){const t=topic();if(!t)return;const d=$("#eventDialog");const f=$("#eventForm");if(!id){$("#eventDialogTitle").textContent="New Event";f.reset();$("#eventId").value="";$("#eventDate").valueAsDate=new Date();}else{const e=t.events.find(x=>x.id===id);if(!e)return;$("#eventDialogTitle").textContent="Edit Event";$("#eventId").value=e.id;$("#eventDate").value=e.date;$("#eventHeadline").value=e.headline;$("#eventDetails").value=e.details;$("#eventSource").value=e.source||"";$("#eventImportance").value=String(e.importance);$("#eventStatus").value=e.status;}d.showModal()}
+function upsertEvent(ev){ev.preventDefault();const t=topic();if(!t)return;const id=$("#eventId").value||uid();const p={id,date:$("#eventDate").value,headline:$("#eventHeadline").value.trim(),details:$("#eventDetails").value.trim(),source:$("#eventSource").value.trim(),importance:Number($("#eventImportance").value),status:$("#eventStatus").value,createdAt:new Date().toISOString()};const ex=t.events.find(x=>x.id===id);if(ex)Object.assign(ex,p,{createdAt:ex.createdAt});else t.events.push(p);$("#eventDialog").close();save();render()}
+function deleteEvent(id){const t=topic();if(!t)return;if(!confirm("Delete event?"))return;t.events=t.events.filter(x=>x.id!==id);save();render()}
+async function fetchRss(){const t=topic();if(!t||!t.sources.length)return alert("Add sources first");const b=$("#fetchRssBtn");b.disabled=true;b.textContent="Fetching...";try{let added=0;for(const rss of t.sources){const r=await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rss)}`);if(!r.ok)continue;const data=await r.json();for(const item of (data.items||[]).slice(0,5)){const h=item.title?.trim();if(!h)continue;if(t.events.some(e=>e.headline===h))continue;t.events.push({id:uid(),date:(item.pubDate||"").slice(0,10)||new Date().toISOString().slice(0,10),headline:h,details:(new DOMParser().parseFromString(item.description||"","text/html").body.textContent||"").slice(0,280),source:item.link||"",importance:3,status:"monitoring",createdAt:new Date().toISOString()});added++;}}if(added)save();render();alert(added?`Added ${added}`:"No new items")}catch{alert("RSS fetch failed") }finally{b.disabled=false;b.textContent="Fetch RSS"}}
+function exportJson(){const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`news-tracker-${new Date().toISOString().slice(0,10)}.json`;a.click();URL.revokeObjectURL(a.href)}
+async function importJson(file){try{const data=JSON.parse(await file.text());if(!Array.isArray(data.topics))throw new Error();Object.assign(state,{topics:data.topics,selectedTopicId:data.selectedTopicId||data.topics[0]?.id||null,focusedTopicIds:Array.isArray(data.focusedTopicIds)?data.focusedTopicIds:[],showFocusedOnly:Boolean(data.showFocusedOnly),statusFilter:data.statusFilter||"all",sortBy:data.sortBy||"newest",updatedAt:data.updatedAt||null});save();render();els.hint.textContent="Import complete."}catch{els.hint.textContent="Invalid JSON."}}
+async function hash(str){const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(str));return [...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,"0")).join("")}
+async function connectCloud(){const txt=$("#firebaseJson").value.trim();const key=$("#syncKey").value.trim();if(!txt)return setCloud("Paste Firebase config JSON first.");if(!key)return setCloud("Enter sync key.");try{const cfg=JSON.parse(txt);setCloud("Connecting...");const [{initializeApp},{getFirestore,doc,getDoc,setDoc}]=await Promise.all([import("https://www.gstatic.com/firebasejs/11.7.1/firebase-app.js"),import("https://www.gstatic.com/firebasejs/11.7.1/firebase-firestore.js")]);const app=initializeApp(cfg,`one-file-${cfg.projectId}`);const db=getFirestore(app);const ref=doc(db,"singleUserTrackers",await hash(key));cloud.enabled=true;cloud.docRef=ref;cloud.setDoc=setDoc;const snap=await getDoc(ref);if(snap.exists()){const remote=snap.data()?.state;if(remote?.updatedAt&&(!state.updatedAt||remote.updatedAt>state.updatedAt)){Object.assign(state,{topics:Array.isArray(remote.topics)?remote.topics:[],selectedTopicId:remote.selectedTopicId||remote.topics?.[0]?.id||null,focusedTopicIds:Array.isArray(remote.focusedTopicIds)?remote.focusedTopicIds:[],showFocusedOnly:Boolean(remote.showFocusedOnly),statusFilter:remote.statusFilter||"all",sortBy:remote.sortBy||"newest",updatedAt:remote.updatedAt||null});localStorage.setItem(STORAGE_KEY,JSON.stringify(state));render();}else await setDoc(ref,{state},{merge:true});}else await setDoc(ref,{state},{merge:true});setCloud("Cloud connected.");}catch{setCloud("Cloud connect failed. Check JSON config.")}}
+function setCloud(m){els.cloudStatus.textContent=m}
+function disconnectCloud(){cloud.enabled=false;cloud.docRef=null;cloud.setDoc=null;setCloud("Cloud disabled.")}
+let tmr=null;function pushCloud(){if(!cloud.enabled||!cloud.docRef||!cloud.setDoc)return;if(tmr)clearTimeout(tmr);tmr=setTimeout(async()=>{try{await cloud.setDoc(cloud.docRef,{state},{merge:true});setCloud("Cloud synced.")}catch{setCloud("Cloud sync failed.")}},400)}
+function bind(){
+  $("#newTopicBtn").onclick=()=>openTopicDialog();$("#editTopicBtn").onclick=()=>openTopicDialog(state.selectedTopicId);$("#deleteTopicBtn").onclick=deleteTopic;$("#focusBtn").onclick=toggleFocus;
+  $("#topicForm").onsubmit=upsertTopic;$("#topicCancel").onclick=()=>$("#topicDialog").close();
+  $("#applyPackBtn").onclick=applyPack;els.focusOnly.onchange=()=>{state.showFocusedOnly=els.focusOnly.checked;save();render()};
+  $("#newEventBtn").onclick=()=>openEventDialog();$("#eventForm").onsubmit=upsertEvent;$("#eventCancel").onclick=()=>$("#eventDialog").close();
+  els.statusFilter.onchange=()=>{state.statusFilter=els.statusFilter.value;save();render()};els.sortBy.onchange=()=>{state.sortBy=els.sortBy.value;save();render()};
+  $("#fetchRssBtn").onclick=fetchRss;$("#exportBtn").onclick=exportJson;$("#importInput").onchange=async()=>{const f=$("#importInput").files?.[0];if(!f)return;await importJson(f);$("#importInput").value=""};
+  $("#connectCloud").onclick=connectCloud;$("#disconnectCloud").onclick=disconnectCloud;
+}
+load();bind();render();els.hint.textContent="Tip: you can use this directly in browser after uploading this one file to GitHub Pages.";
+</script>
+</body>
+</html>
