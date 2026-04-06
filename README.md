@@ -317,3 +317,15 @@ Follow these exact clicks:
     - `https://<your-username>.github.io/<repo-name>/`
 
 That URL is your live app.
+
+
+### Where is `one-file-news-tracker.html` located?
+
+In this Codex environment, it is saved at:
+- `/workspace/NewsTracker/one-file-news-tracker.html`
+
+What to drag into GitHub upload box:
+1. First download that file from Codex to your computer.
+2. It will usually end up in your **Downloads** folder.
+3. Open Finder → Downloads.
+4. Drag `one-file-news-tracker.html` from Downloads into GitHub's upload area.
