@@ -290,3 +290,30 @@ Then download `/tmp/one-file-news-tracker.html` via the Codex file UI.
 
 Open `download-one-file.html` in your browser and click **Download now**.
 This uses a direct download link to `one-file-news-tracker.html`.
+
+
+## Upload only `one-file-news-tracker.html` to GitHub (no terminal)
+
+Follow these exact clicks:
+
+1. Go to <https://github.com> and sign in.
+2. Click the **+** button (top-right) → **New repository**.
+3. Enter a repo name (example: `news-tracker`).
+4. Choose **Public**.
+5. Click **Create repository**.
+6. On the new repo page, click **Add file** → **Upload files**.
+7. Drag and drop `one-file-news-tracker.html` into the upload box.
+8. Scroll down to **Commit changes**.
+9. Keep message as is (or write `Add one-file tracker`).
+10. Click **Commit changes**.
+11. Open **Settings** tab.
+12. In left menu, click **Pages**.
+13. Under **Build and deployment** choose:
+    - Source: **Deploy from a branch**
+    - Branch: **main**
+    - Folder: **/ (root)**
+14. Click **Save**.
+15. Wait 1–3 minutes, then open:
+    - `https://<your-username>.github.io/<repo-name>/`
+
+That URL is your live app.
